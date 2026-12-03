@@ -78,13 +78,15 @@ all_tags="$(printf '%s\n' "$list" | tr ',' '\n' \
 	| sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"
 [ -n "$all_tags" ] || { log "no releases found - skipping"; exit 0; }
 
-cand=""; url=""
+cand=""; cand_tag=""; url=""
 for t in $all_tags; do
-	case "$t" in ''|*[!0-9.]*) continue ;; esac                      # numeric tags only
-	if [ "$ALLOW_MAJOR" != "1" ] && [ "${t%%.*}" != "$running_major" ]; then
+	case "$t" in *-pascal) ;; *) continue ;; esac                    # pascal tags only
+	tv="${t%-pascal}"
+	case "$tv" in ''|*[!0-9.]*) continue ;; esac                      # numeric tags only
+	if [ "$ALLOW_MAJOR" != "1" ] && [ "${tv%%.*}" != "$running_major" ]; then
 		continue                                                     # line pin
 	fi
-	if [ -n "$cand" ] && ! ver_gt "$t" "$cand"; then continue; fi    # keep the max
+	if [ -n "$cand" ] && ! ver_gt "$tv" "$cand"; then continue; fi    # keep the max
 	rel="$(curl -fsSL -H 'Accept: application/vnd.github+json' \
 		"https://api.github.com/repos/${REPO}/releases/tags/${t}")" || continue
 	printf '%s' "$rel" | grep -q '"draft"[[:space:]]*:[[:space:]]*true' && continue
@@ -92,7 +94,7 @@ for t in $all_tags; do
 	t_url="$(printf '%s\n' "$rel" | tr ',' '\n' \
 		| sed -n 's/.*"browser_download_url":[[:space:]]*"\([^"]*\.raucb\)".*/\1/p' | head -n1)"
 	[ -n "$t_url" ] || continue
-	cand="$t"; url="$t_url"
+	cand="$tv"; cand_tag="$t"; url="$t_url"
 done
 
 [ -n "$cand" ] || { log "no eligible release with a .raucb asset - skipping"; exit 0; }
@@ -101,7 +103,7 @@ if ! ver_gt "$cand" "$running_ver"; then
 	log "already up to date (running ${running_ver}, newest eligible ${cand})"; exit 0
 fi
 
-log "update available: ${running_ver} -> ${cand} (allow_major=${ALLOW_MAJOR})"
+log "update available: ${running_ver} -> ${cand_tag} (allow_major=${ALLOW_MAJOR})"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 log "downloading ${url}"
@@ -121,9 +123,9 @@ if ! printf '%s' "$info_out" | grep -q "$compat"; then
 	exit 1
 fi
 
-log "compatible + signature verified; installing ${cand} to the inactive slot"
+log "compatible + signature verified; installing ${cand_tag} to the inactive slot"
 if ! rauc install "$tmp/update.raucb"; then
-	log "ERROR: rauc install failed for ${cand} - inactive slot unchanged"
+	log "ERROR: rauc install failed for ${cand_tag} - inactive slot unchanged"
 	exit 1
 fi
 
@@ -132,10 +134,10 @@ fi
 # journal line + a marker on the writable data partition.
 { echo "staged=${cand}"; echo "from=${running_ver}"; echo "at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"; } \
 	> "$STAGED_MARKER" 2>/dev/null || log "WARN: could not write ${STAGED_MARKER}"
-log "NOTICE: ${cand} staged to the inactive slot - REBOOT REQUIRED to activate (marker: ${STAGED_MARKER})."
+log "NOTICE: ${cand_tag} staged to the inactive slot - REBOOT REQUIRED to activate (marker: ${STAGED_MARKER})."
 
 if [ "$AUTO_REBOOT" = "1" ]; then
-	log "HAOS_GPU_AUTO_REBOOT=1 -> rebooting now to activate ${cand}"
+	log "HAOS_GPU_AUTO_REBOOT=1 -> rebooting now to activate ${cand_tag}"
 	systemctl reboot
 else
 	log "set HAOS_GPU_AUTO_REBOOT=1 in ${CONF} for hands-off reboot, or reboot manually (ha host reboot)."

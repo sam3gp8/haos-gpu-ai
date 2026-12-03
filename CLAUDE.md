@@ -5,6 +5,21 @@ project handoff (PROJECT-STATE) plus what's verified in this tree. **If a claim
 here disagrees with a live device log, the device wins — fix this file first,
 then act.**
 
+> ⚠️ **BRANCH: `Pascal-GPU` — NOT `main`.** This branch targets **NVIDIA Pascal**
+> GPUs (Quadro P600, GP107, SM 6.1; HP Z2 Mini G4). It diverges from `main` in:
+> driver pin **580.105.08** (R580 Production — last branch supporting Pascal;
+> `main` uses 595.84 open modules), **proprietary `kernel/` modules** (not
+> `kernel-open` — open modules need the Turing+ GSP), RAUC compatible
+> **`haos-generic-x86-64-gpu-ai-pascal`**, os-release suffix **`-gpu-ai-pascal`**,
+> release tags **`<VERSION>-pascal`** with **`make_latest: false`** (never hijacks
+> `/releases/latest`), CI **`workflow_dispatch` only** with `TRACK_LINE="18."`.
+> The OTA updater is isolated to `*-pascal` tags. Supports Maxwell→Ada (no
+> Blackwell). **Container runtimes must be CUDA 12.x** — CUDA 13 dropped Pascal
+> SM 6.1. Validate **17.3 (kernel 6.12.85) first**: 580.105.08 (Nov 2025)
+> predates kernel 6.18.52 (18.3) and may not build against it without a newer
+> R580 point release. Everything below describes the shared `main` architecture
+> unless noted.
+
 ---
 
 ## Project & goal

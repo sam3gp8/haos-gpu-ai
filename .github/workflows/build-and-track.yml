@@ -4,8 +4,8 @@ name: build-and-track
 # tri-vendor GPU/AI image and publish it as a GitHub Release. Also runnable on
 # demand (optionally forcing a build of a specific tag).
 on:
-  schedule:
-    - cron: "17 4 * * *"   # 04:17 UTC daily
+  # PASCAL branch: workflow_dispatch ONLY (no daily schedule). Pascal builds are
+  # deliberate, driver-pinned, and must not auto-follow main's cadence.
   workflow_dispatch:
     inputs:
       force_tag:
@@ -22,34 +22,20 @@ permissions:
 
 env:
   UPSTREAM_REPO: home-assistant/operating-system
-  # Which upstream tags the daily cron AUTO-builds.
-  #   ""        -> follow EVERY upstream release, including a new major line.
-  #   "18."     -> only auto-build the 18.x line; a major bump waits for a
-  #                manual force_tag run (the old deliberate-major-bump gate).
-  #
-  # CURRENT POSTURE: "" (full auto-follow, chosen 2026-11-12). The cron builds
-  # whatever upstream's latest release is - patch, minor, OR a new major line -
-  # with no manual step. This is SAFE because the preflight gate
-  # (external/scripts/preflight-check.sh, STRICT=1, run before any build) hard-
-  # fails on a kernel<->driver mismatch: if a future major ships a kernel the
-  # pinned NVIDIA driver (595.84) can't build against, the build goes RED in CI
-  # rather than publishing a broken image. A red build is the signal to bump the
-  # driver pin (and re-check the version-sensitive patches: GSP path, rauc.sh
-  # call sites, create-data-partition, daemon.json), then it goes green on its
-  # own. Nothing broken ever reaches a device.
-  #
-  # History: the 17.x -> 18.x bump (kernel 6.12 -> 6.18.52) was validated under
-  # the old gated posture - HAOS renamed hassos_* -> haos_* (the rauc compatible
-  # function, BR2_EXTERNAL_*_PATH, the data/supervisor units); build.sh and the
-  # seed-local-addons unit now match both names. Driver 595.84 covers 6.12->6.18.
-  # To re-arm the manual gate for a future boundary, set this back to the current
-  # major line (e.g. "18." or "19.").
-  TRACK_LINE: ""
+  # PASCAL BRANCH: pinned to the 18.x line. This branch is workflow_dispatch
+  # ONLY (no schedule), so TRACK_LINE only matters if someone dispatches WITHOUT
+  # a force_tag - then the major-line guard restricts auto-resolution to 18.x and
+  # refuses a cross-major (19.x) jump, since the R580 driver (580.105.08) predates
+  # newer kernels and Pascal support ends at R580. Normal use passes force_tag
+  # explicitly (e.g. 17.3 or 18.3), which bypasses the guard. The STRICT=1
+  # preflight gate still fails the build RED on a kernel<->driver mismatch, so a
+  # kernel the 580 modules can't build against never produces an image.
+  TRACK_LINE: "18."
   # Pin the HAOS builder image, OR leave blank to build it from the submodule's
   # own Dockerfile (guaranteed to match the pinned Buildroot toolchain).
   # Confirm the current published tag from the upstream repo's CI if you pin.
   BUILDER_IMAGE: ""
-  OTA_COMPATIBLE: haos-generic-x86-64-gpu-ai
+  OTA_COMPATIBLE: haos-generic-x86-64-gpu-ai-pascal
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -108,12 +94,17 @@ jobs:
             exit 0
           fi
 
-          # Our latest release tag (empty if none yet).
+          # Our latest -pascal release version (empty if none yet). /releases/latest
+          # belongs to main's unsuffixed tags, so parse the whole feed for *-pascal
+          # tags and take the highest version. make_latest:false keeps these off
+          # /releases/latest entirely.
           ours="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
-            "https://api.github.com/repos/${{ github.repository }}/releases/latest" \
-            | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
-          echo "our latest release: ${ours:-<none>}"
+            "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
+            | tr ',' '\n' \
+            | sed -n 's/.*"tag_name":[[:space:]]*"\([0-9.]*\)-pascal".*/\1/p' \
+            | sort -V | tail -n1 || true)"
+          echo "our latest -pascal release: ${ours:-<none>}"
 
           # Build when: forced, OR we have no release yet, OR upstream is a
           # strictly-newer version than our latest. The strict-newer test (not a
@@ -300,8 +291,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.VERSION }}
-          name: "HAOS GPU-AI Universal ${{ env.VERSION }}"
+          tag_name: ${{ env.VERSION }}-pascal
+          name: "HAOS GPU-AI Pascal ${{ env.VERSION }}"
+          make_latest: "false"
           body: |
             Unified tri-vendor (NVIDIA / Intel / AMD) GPU-AI HAOS build tracking
             upstream `${{ env.UPSTREAM_REPO }}` tag `${{ env.VERSION }}`.

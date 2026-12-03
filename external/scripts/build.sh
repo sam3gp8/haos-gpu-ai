@@ -93,7 +93,7 @@ fi
 #    reapplied each build - same pattern as the SYSTEM_SIZE bump). Result:
 #    system.conf and .raucb both carry haos-generic-x86-64-gpu-ai, and stock
 #    bundles are rejected PRE-signature.
-GPU_AI_COMPAT_SUFFIX="-gpu-ai"
+GPU_AI_COMPAT_SUFFIX="-gpu-ai-pascal"
 for f in $(grep -rlE --include='*.sh' '(hassos|haos)_rauc_compatible' "${UPSTREAM}/buildroot-external" 2>/dev/null); do
 	grep -qE '\$\((hassos|haos)_rauc_compatible\)' "$f" || continue      # callsites only, not the definition
 	grep -qE "(hassos|haos)_rauc_compatible\)${GPU_AI_COMPAT_SUFFIX}" "$f" && continue   # idempotent

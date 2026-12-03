@@ -1,11 +1,11 @@
 config BR2_PACKAGE_HAOS_COMPUTE_NVIDIA
-	bool "NVIDIA proprietary compute stack (open kernel modules + UVM + driver libs)"
+	bool "NVIDIA proprietary compute stack (proprietary R580 kernel modules + UVM + driver libs)"
 	default y if BR2_PACKAGE_HAOS_GPU_AI_ALL
 	depends on BR2_x86_64
 	depends on BR2_LINUX_KERNEL
 	select BR2_PACKAGE_HAOS_NVIDIA_CONTAINER_TOOLKIT
 	help
-	  Builds the NVIDIA "open" GPU kernel modules against the HAOS kernel and
+	  Builds the NVIDIA proprietary (R580) GPU kernel modules against the HAOS kernel and
 	  installs the matching proprietary user-space driver libraries required
 	  on the HOST:
 
@@ -14,10 +14,10 @@ config BR2_PACKAGE_HAOS_COMPUTE_NVIDIA
 	    Host libraries : libcuda, libnvidia-ml, libnvidia-ptxjitcompiler
 	    Helpers        : nvidia-modprobe (setuid, creates /dev nodes), nvidia-smi
 
-	  The OPEN modules are used because they are the vendor-recommended and
-	  build-reliable path for Turing (RTX 20xx) and newer GPUs on recent
-	  kernels. This stack therefore requires a GPU of Turing generation or
-	  later.
+	  The PROPRIETARY (closed) modules are used on this branch: NVIDIA's open
+	  kernel modules require the Turing+ GSP and do NOT support Maxwell, Pascal
+	  or Volta. R580 is the last branch that still supports Pascal (SM 6.1, e.g.
+	  Quadro P600). This stack supports Maxwell through Ada - NOT Blackwell.
 
 	  IMPORTANT: the CUDA *runtime* (libcudart, libnvrtc, cuBLAS, ...) is NOT
 	  installed on the host. It ships inside the add-on container. The NVIDIA
@@ -29,21 +29,23 @@ if BR2_PACKAGE_HAOS_COMPUTE_NVIDIA
 
 config BR2_PACKAGE_HAOS_COMPUTE_NVIDIA_VERSION
 	string "NVIDIA driver version"
-	default "595.84"
+	default "580.105.08"
 	help
-	  Driver/branch version. Must be a release whose open kernel modules
-	  support the pinned HAOS kernel. Bump this together with any kernel jump;
-	  the CI kernel<->driver gate fails the build on an incompatible pair.
+	  Driver/branch version. Must be a release whose PROPRIETARY kernel modules
+	  support BOTH the target GPU and the pinned HAOS kernel. Bump together with
+	  any kernel jump; the CI kernel<->driver gate fails on an incompatible pair.
+
+	  This is the PASCAL branch. 580.105.08 is the R580 Production release that
+	  still supports Pascal (GP107 / Quadro P600, SM 6.1) through Ada. NVIDIA
+	  dropped Pascal in the 590 branch, so do NOT bump past R580 here.
 
 	  Kernel reference points (verify against NVIDIA's Unix driver page):
-	    535 -> up to ~6.5    550 -> up to ~6.11
-	    580.126.18 fixes the kernel 6.19 module build
-	    595.84 = current Production Branch (covers 6.12 through 6.18/6.19-era kernels)
-	  The repo now targets HAOS 18.3 (kernel 6.18.52); 595.84 covers the 6.18 line,
-	  so no driver change is needed for the bump. The last line fully hardware-
-	  proven was 17.3 (kernel 6.12.85, where 595.84 built and ran on the RTX 4090);
-	  the 18.3 open-module build against 6.18.52 is NOT yet device-verified - the CI
-	  preflight gate checks the kernel<->driver pairing and asset reachability, and
-	  the actual open-module compile is proven only by a green build + flash.
+	    535 -> ~6.5 LTS   550 -> ~6.11   580.105.08 -> ~6.12/6.16-era
+	    580.126.18 is the first R580 point release to fix the kernel 6.19 build
+	  580.105.08 (Nov 2025) builds comfortably against 6.12.85 (HAOS 17.3). It
+	  PREDATES kernel 6.18.52 (HAOS 18.3), so the 18.x build is the stretch and
+	  may need a newer R580 point release - validate 17.3 first. The CI preflight
+	  gate checks the pairing + asset reachability; the module compile is proven
+	  only by a green build.
 
 endif

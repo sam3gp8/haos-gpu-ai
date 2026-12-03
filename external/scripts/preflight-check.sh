@@ -89,7 +89,7 @@ if [ -n "$KVER" ] && [ -n "${NV_MAX_KERNEL[$NV_BRANCH]:-}" ]; then
 elif [ -n "$KVER" ] && [ -n "$NV_BRANCH" ]; then
 	warn "no matrix entry for NVIDIA branch ${NV_BRANCH}; add one to NV_MAX_KERNEL"
 fi
-note "open modules require a Turing (RTX 20xx / GTX 16xx) or newer GPU - not verifiable at build time"
+note "proprietary R580 modules support Maxwell/Pascal/Volta/Turing/Ampere/Ada (not Blackwell)"
 
 # --- 3. Asset reachability (catch a typo'd version in seconds) ---------------
 head_ok() { curl -fsIL --max-time 25 "$1" >/dev/null 2>&1; }

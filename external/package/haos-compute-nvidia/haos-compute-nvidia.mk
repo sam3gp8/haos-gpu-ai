@@ -31,12 +31,12 @@ define HAOS_COMPUTE_NVIDIA_EXTRACT_CMDS
 endef
 
 # ---------------------------------------------------------------------------
-# Build the open kernel modules against the configured HAOS kernel tree.
-# NVIDIA's kernel-open Makefile drives kbuild itself; we hand it SYSSRC/SYSOUT
+# Build the proprietary (R580) kernel modules against the configured HAOS kernel tree.
+# NVIDIA's proprietary kernel Makefile drives kbuild itself; we hand it SYSSRC/SYSOUT
 # and the cross toolchain from Buildroot.
 # ---------------------------------------------------------------------------
 define HAOS_COMPUTE_NVIDIA_BUILD_CMDS
-	$(TARGET_MAKE_ENV) $(MAKE) -C $(HAOS_COMPUTE_NVIDIA_PAYLOAD)/kernel-open \
+	$(TARGET_MAKE_ENV) $(MAKE) -C $(HAOS_COMPUTE_NVIDIA_PAYLOAD)/kernel \
 		modules \
 		SYSSRC=$(LINUX_DIR) \
 		SYSOUT=$(LINUX_DIR) \
@@ -53,7 +53,7 @@ endef
 # ---------------------------------------------------------------------------
 define HAOS_COMPUTE_NVIDIA_INSTALL_TARGET_CMDS
 	# --- kernel modules -> /lib/modules/<ver>/extra/nvidia + depmod ---
-	$(TARGET_MAKE_ENV) $(MAKE) -C $(HAOS_COMPUTE_NVIDIA_PAYLOAD)/kernel-open \
+	$(TARGET_MAKE_ENV) $(MAKE) -C $(HAOS_COMPUTE_NVIDIA_PAYLOAD)/kernel \
 		modules_install \
 		SYSSRC=$(LINUX_DIR) \
 		SYSOUT=$(LINUX_DIR) \
@@ -80,7 +80,7 @@ define HAOS_COMPUTE_NVIDIA_INSTALL_TARGET_CMDS
 	# terminating with HTTP 500. libcuda routes runtime PTX->SASS JIT through
 	# libnvidia-ptxjitcompiler; on 5xx-era drivers the JIT path can also pull in
 	# NVVM / gpucomp / the memory allocator lib. Install ptxjitcompiler (Tier-1,
-	# named by the error) plus any of those companions that EXIST in the 595.84
+	# named by the error) plus any of those companions that EXIST in the 580.105.08
 	# payload (Tier-2, glob-guarded so a missing name can't fail the build).
 	# Each real .so.<ver> gets its .so.1 + .so symlinks so the loader resolves it.
 	for base in libnvidia-ptxjitcompiler libnvidia-nvvm libnvidia-gpucomp libnvidia-allocator; do \

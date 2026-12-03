@@ -1,8 +1,8 @@
 {
-  "channel": "gpu-ai-stable",
-  "compatible": "haos-generic-x86-64-gpu-ai",
+  "channel": "gpu-ai-pascal",
+  "compatible": "haos-generic-x86-64-gpu-ai-pascal",
   "generic-x86-64": {
     "version": "__VERSION__",
-    "bundle": "https://github.com/sam3gp8/haos-gpu-ai/releases/download/__VERSION__/haos_generic-x86-64-__VERSION__.raucb"
+    "bundle": "https://github.com/sam3gp8/haos-gpu-ai/releases/download/__VERSION__-pascal/haos_generic-x86-64-__VERSION__.raucb"
   }
 }

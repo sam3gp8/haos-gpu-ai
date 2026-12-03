@@ -17,7 +17,7 @@
 set -euo pipefail
 
 TARGET="${1:?post-build.sh requires the target dir as \$1}"
-SUFFIX="${HAOS_GPU_AI_SUFFIX:--gpu-ai-universal}"
+SUFFIX="${HAOS_GPU_AI_SUFFIX:--gpu-ai-pascal}"
 OSREL="${TARGET}/etc/os-release"
 
 if [ -f "$OSREL" ] && ! grep -q -- "$SUFFIX" "$OSREL"; then
